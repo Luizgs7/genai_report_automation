@@ -17,6 +17,9 @@ data/predictions/proxima_reuniao.json
 
 # Saídas do Quarto (o relatório completo reports/relatorio_completo.html é versionado)
 **/*.quarto_ipynb
+# O Quarto recria estes arquivos a cada renderização; o .gitignore da raiz já cobre tudo
+reports/.gitignore
+site/.gitignore
 site/_site/
 site/.quarto/
 reports/.quarto/
