@@ -1,0 +1,19 @@
+# Painel publicado no GitHub Pages: previsão da próxima reunião e acertos recentes
+project:
+  type: default
+  output-dir: _site
+
+lang: pt-BR
+
+format:
+  html:
+    theme: cosmo
+    page-layout: article
+    toc: false
+    embed-resources: false
+    fig-align: center
+
+execute:
+  echo: false
+  warning: false
+  freeze: false

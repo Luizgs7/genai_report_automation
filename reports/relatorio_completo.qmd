@@ -1,0 +1,269 @@
+---
+title: "O tom do Copom antecipa a Selic?"
+subtitle: "Análise de texto, LLMs e aprendizado de máquina sobre 20 anos de comunicados do Banco Central"
+author: "Luiz Gabriel Souza"
+date: today
+date-format: "DD/MM/YYYY"
+jupyter: python3
+---
+
+```{python}
+#| label: setup
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path("..").resolve() / "src"))
+
+from IPython.display import Markdown, display
+
+from copom import report_helpers as h
+from copom.model import MODEL_LABELS
+
+r = h.load()
+reun = r["reunioes"]
+amostra = reun[(reun.data >= "2006-01-01") & reun.alvo.notna()]
+v = r["validacao"]
+p = r["proxima"]
+melhor = r["melhor"]
+best_txt = h.best_text_model(r, h.FULL)
+n_test = int(r["metricas"].query("periodo == @h.FULL").n.iloc[0])
+n_late = int(r["metricas"].query("periodo == @h.LATE").n.iloc[0])
+cob = v["cobertura"]["principal"]
+n_amostra = v["n_reunioes"]
+coleta = r["taxas"].data_coleta.max()
+```
+
+::: {.callout-note appearance="simple"}
+**Aviso.** Exercício acadêmico sobre dados públicos. Nenhuma parte deste relatório é recomendação de investimento.
+:::
+
+## Resumo
+
+O Comitê de Política Monetária (Copom) do Banco Central define a taxa Selic oito vezes por ano e publica um comunicado após cada reunião. Este projeto pergunta se o **tom** desses comunicados ajuda a prever a **decisão da reunião seguinte**. O tom é medido de três formas: um dicionário de termos, TF-IDF e a leitura de um LLM.
+
+Foram coletados `{python} len(r["comunicados"])` comunicados (2000–2026) e cruzados com séries do Banco Central e com as expectativas do Boletim Focus. Os modelos foram avaliados com validação temporal em `{python} n_test` reuniões, de 2012 a 2026. No período completo de teste, `{python} h.verdict(r, h.FULL)`
+
+Repetir a última decisão (persistência) acerta `{python} h.pct(h.metric(r, h.FULL, "persistencia", "acuracia"))` das reuniões, e a mediana do Focus na véspera acerta `{python} h.pct(h.metric(r, h.FULL, "focus_vespera", "acuracia"))`. O mercado já incorpora quase toda a informação disponível, e sobra pouco espaço para o texto acrescentar algo.
+
+Para a **próxima reunião** (`{python} p["reuniao_alvo"]`ª, `{python} h.data_br(p["data_alvo"])`), o modelo escolhido prevê **`{python} p["previsto"]`**, com `{python} h.pct(p["probabilidades"][p["previsto"]])` de probabilidade.
+
+## Pergunta de pesquisa
+
+> O tom dos comunicados do Copom, medido por TF-IDF e por um LLM, melhora a previsão da *próxima* decisão da Selic (subir, manter ou cortar) em relação a (i) um baseline que repete a última decisão e (ii) um modelo só com variáveis macroeconômicas?
+
+A pergunta foi definida antes da análise. O projeto combina três frentes da disciplina:
+
+- **análise de texto:** dicionário, TF-IDF com SVD e similaridade de cosseno;
+- **LLM para classificação e explicação:** tom, score e justificativa;
+- **aprendizado de máquina com dados tabulares:** regressão logística e gradient boosting.
+
+## Dados
+
+| Fonte | Conteúdo | Licença / termos |
+|---|---|---|
+| Banco Central: API do site do Copom | Texto dos comunicados, data e número de cada reunião | Dados públicos (Lei 12.527/2011; Política de Dados Abertos do BCB) |
+| Banco Central: SGS | Meta Selic (432), IPCA 12 meses (13522), meta de inflação (13521), dólar PTAX (1) | Idem |
+| Banco Central: Olinda, Expectativas Focus | Mediana da Selic esperada por reunião; IPCA esperado em 12 meses | Idem |
+| BrasilAPI `/api/taxas/v1` | Selic e CDI atuais (conferência independente) | Projeto de código aberto (MIT) que redistribui dados públicos |
+
+: Fontes de dados. O dicionário de variáveis completo está em `data/README.md`. {#tbl-fontes}
+
+```{python}
+#| label: conferencia
+selic_sgs = float(reun.selic_depois.iloc[-1])
+t = r["taxas"]
+selic_api = float(t[(t.taxa == "Selic") & (t.data_coleta == coleta)].valor.iloc[0])
+ok = "confere" if abs(selic_sgs - selic_api) < 1e-9 else "NÃO confere"
+```
+
+Última coleta: `{python} h.data_br(coleta)`. Na conferência, a meta Selic vigente segundo o SGS (`{python} h.num(selic_sgs)`%) `{python} ok` com a BrasilAPI (`{python} h.num(selic_api)`%).
+
+A amostra de modelagem começa em 2006, primeiro ano com expectativas Focus por reunião, e tem `{python} len(amostra)` reuniões com resultado conhecido. As decisões são extraídas da série da meta Selic: a nova meta passa a valer no dia seguinte à reunião.
+
+![Selic, tamanho dos comunicados e tom atribuído pelo LLM.](figures/panorama.png){#fig-panorama}
+
+A @fig-panorama mostra uma mudança de regime de comunicação. Até 2015, os comunicados tinham entre 30 e 150 palavras e praticamente só anunciavam a decisão. A partir de 2016 passaram a ter 600–1.000 palavras, com cenário, balanço de riscos e orientação futura. Por isso os resultados são apresentados também para **2017–2026** (`{python} n_late` reuniões de teste), quando o texto de fato tem conteúdo.
+
+## Metodologia
+
+**Alvo.** A decisão na reunião *t+1* (cortar, manter ou subir), prevista com a informação disponível logo após a reunião *t*: o comunicado de *t*, os indicadores já divulgados e a pesquisa Focus da semana seguinte a *t*.
+
+**Variáveis macro.**
+
+- Selic vigente e a última variação.
+- Diferença entre o IPCA em 12 meses e a meta. O IPCA só entra 45 dias após o mês de referência, para respeitar a data de divulgação.
+- Diferença entre a expectativa Focus de IPCA em 12 meses e a meta.
+- Juro real ex-post.
+- Variação do dólar em 90 dias.
+- Variação implícita no Focus para a reunião seguinte.
+
+**Texto sem LLM.**
+
+- *Dicionário* de termos duros (hawkish) e brandos (dovish), com score (duros − brandos)/(duros + brandos + 1).
+- *Similaridade de cosseno* com o comunicado anterior, calculada com frequência de termos sem IDF, para não usar estatísticas de documentos futuros.
+- *TF-IDF com SVD* (10 componentes), ajustado dentro de cada janela de treino.
+
+**LLM.** Cada comunicado é enviado ao modelo `{python} v["modelo_principal"]` (Groq), com temperatura 0 e saída em JSON. O modelo devolve:
+
+- o tom (brando, neutro ou duro);
+- um score de −2 a +2;
+- o próximo passo sugerido;
+- uma justificativa de até 40 palavras.
+
+O prompt pede que o modelo se baseie só no texto. Quando o Groq atinge a cota diária, o Gemini assume como fallback, e o modelo efetivamente usado fica registrado em cada classificação. As respostas ficam em cache, com tokens e latência registrados.
+
+**Modelos comparados.**
+
+- *Baselines:* persistência (repete a última decisão) e classe majoritária.
+- *LLM zero-shot:* usa diretamente o "próximo passo" sugerido pelo LLM.
+- *Benchmarks de mercado:* a decisão implícita na mediana Focus logo após *t* (mesma informação do modelo) e na véspera de *t+1* (teto, com mais informação).
+- *ML:* regressão logística multinomial (C = 0,5, classes balanceadas) com diferentes blocos de variáveis, e gradient boosting.
+
+**Validação.** Janela expansiva: para cada reunião de teste, o modelo é treinado só com as reuniões anteriores. As primeiras 48 reuniões (2006–2011) servem apenas de treino. As métricas são F1 macro (as três classes têm o mesmo peso), acurácia e acurácia balanceada. Os intervalos de 95% vêm de bootstrap (2.000 reamostras), e as diferenças entre modelos de bootstrap pareado.
+
+## Validação do LLM sem rotulagem manual
+
+Para não depender de rotulagem manual, a validação usa três evidências independentes:
+
+1. **Reação do mercado.** Um comunicado é rotulado "duro" se a mediana Focus para a reunião seguinte subiu mais de 0,05 p.p. entre a semana anterior e a semana posterior à reunião, e "brando" se caiu. O rótulo é ruidoso, porque mistura o efeito do comunicado, a surpresa da própria decisão e outros dados da semana. Ainda assim, não depende de opinião.
+2. **Concordância entre modelos** de famílias diferentes (`{python} v["modelo_principal"]` e `{python} v["modelo_alternativo"]`).
+3. **Estabilidade:** a mesma configuração, rodada duas vezes numa amostra aleatória.
+
+Cobertura atual: `{python} cob` de `{python} n_amostra` comunicados classificados pelo modelo principal e `{python} v["cobertura"]["alternativo"]` pelo alternativo.
+
+```{python}
+#| label: tbl-validacao
+#| tbl-cap: "Concordância de cada classificador de tom com a reação do mercado (revisão da mediana Focus)."
+display(Markdown(h.to_md(h.validation_table(r))))
+```
+
+```{python}
+#| label: entre-modelos
+em, es = v["entre_modelos"], v["estabilidade"]
+def fmt(d, k, f=h.num):
+    return f(d[k]) if d.get(k) is not None else "–"
+```
+
+- **Entre modelos:** `{python} em["n"]` comunicados em comum, concordância exata de `{python} fmt(em, "concordancia", h.pct)` e kappa ponderado de `{python} fmt(em, "kappa_ponderado")`.
+- **Estabilidade:** `{python} es["n"]` comunicados reclassificados, mesmo tom em `{python} fmt(es, "concordancia", h.pct)` dos casos e score idêntico em `{python} fmt(es, "score_identico", h.pct)`.
+
+Na @tbl-divergencias estão os casos em que o LLM mais discordou do mercado, para inspeção qualitativa.
+
+```{python}
+#| label: tbl-divergencias
+#| tbl-cap: "Maiores divergências entre o tom do LLM e a revisão do Focus."
+d = r["divergencias"].rename(columns={
+    "reuniao": "Reunião", "data": "Data", "decisao": "Decisão em t", "alvo": "Decisão em t+1",
+    "tom_p": "Tom (LLM)", "score_p": "Score", "focus_revisao": "Revisão Focus (p.p.)",
+    "justificativa": "Justificativa do LLM",
+}).drop(columns=["rotulo_mercado"])
+display(Markdown(h.to_md(d) if len(d) else "_Sem divergências na amostra classificada até agora._"))
+```
+
+## Resultados
+
+```{python}
+#| label: tbl-metricas
+#| tbl-cap: "Desempenho fora da amostra (validação temporal). F1 macro com intervalo de 95% por bootstrap."
+display(Markdown(h.to_md(h.metrics_table(r), index=True)))
+```
+
+![F1 macro por modelo e período de teste. A linha pontilhada marca a persistência.](figures/modelos.png){#fig-modelos}
+
+**2012–2026:** `{python} h.verdict(r, h.FULL)`
+
+**2017–2026 (comunicados longos):** `{python} h.verdict(r, h.LATE)`
+
+```{python}
+#| label: tbl-comparacoes
+#| tbl-cap: "Diferença pareada de F1 macro (bootstrap) no período 2017–2026. P(não melhor) é a fração das reamostras em que o modelo não supera a referência."
+display(Markdown(h.to_md(h.comparisons_table(r, h.LATE))))
+```
+
+![Matriz de confusão do modelo de ML escolhido (2012–2026).](figures/confusao.png){#fig-confusao width=60%}
+
+**Leitura dos resultados:**
+
+- **A persistência é difícil de bater.** O Copom costuma agir em ciclos, e a decisão seguinte repete a anterior em cerca de 80% dos casos. Os erros se concentram nas viradas de ciclo (@fig-confusao), que são justamente as reuniões mais relevantes.
+- **O mercado sabe mais do que o comunicado.** O Focus na véspera da reunião acerta `{python} h.pct(h.metric(r, h.FULL, "focus_vespera", "acuracia"))`. Nas seis semanas entre reuniões chegam dados de inflação, atividade e câmbio, além da ata e de discursos, e nada disso está no comunicado.
+- **LLM como previsor direto.** `{python} h.zero_shot_sentence(r)` Ler o tom não é o mesmo que prever a decisão: o score do LLM pode ser usado como *variável* de um modelo calibrado ou como previsão direta, e as duas formas aparecem na @tbl-metricas.
+
+## Previsão da próxima reunião
+
+```{python}
+#| label: proxima
+probs = p["probabilidades"]
+contrib = Markdown(", ".join(f"`{k}` ({v:+.2f})".replace(".", ",") for k, v in p["contribuicoes"].items()))
+tom_txt = (
+    f"O comunicado mais recente (reunião {p['reuniao_base']}) foi classificado como "
+    f"**{p['llm_tom']}** (score {p['llm_score']:+.0f}) pelo `{p['llm_modelo']}`: "
+    f"_{p['llm_justificativa']}_"
+    if p["llm_tom"] else "O comunicado mais recente ainda não foi classificado pelo LLM."
+)
+tom_txt = Markdown(tom_txt)
+fonte_data = Markdown(f"Fonte da data da reunião: {p['fonte_data_alvo']}.")
+```
+
+::: {.callout-important}
+## Reunião `{python} p["reuniao_alvo"]` (`{python} h.data_br(p["data_alvo"])`): previsão **`{python} p["previsto"]`**
+
+- **Modelo:** `{python} p["descricao_modelo"]`, o de maior F1 macro na validação 2012–2026, retreinado com todo o histórico.
+- **Probabilidades:** cortar `{python} h.pct(probs["cortar"])` · manter `{python} h.pct(probs["manter"])` · subir `{python} h.pct(probs["subir"])`.
+- **Comparação:** persistência → `{python} p["persistencia"]`. Mediana Focus em `{python} h.data_br(p["focus_data"])` para a reunião `{python} p["codigo_focus"]` → `{python} h.num(p["focus_mediana"])`% (`{python} p["focus_previsto"]`; Selic atual `{python} h.num(p["selic_atual"])`%).
+- **Variáveis que mais pesaram na classe prevista** (coeficiente × valor padronizado): `{python} contrib`.
+:::
+
+`{python} tom_txt`
+
+`{python} fonte_data`
+
+![Probabilidades para a próxima reunião.](figures/proxima_reuniao.png){#fig-proxima width=75%}
+
+```{python}
+#| label: tbl-historico
+#| tbl-cap: "Histórico das previsões feitas pelo workflow. O resultado realizado é preenchido automaticamente após cada reunião."
+hist = r["historico"].copy()
+hist["realizado"] = hist.realizado.fillna("aguardando")
+display(Markdown(h.to_md(hist)))
+```
+
+## Custos
+
+```{python}
+#| label: tbl-custos
+#| tbl-cap: "Uso das APIs de LLM registrado em cada chamada."
+ct = h.costs_table(r)
+display(Markdown(h.to_md(ct) if len(ct) else "_Sem chamadas registradas._"))
+```
+
+- **Dinheiro:** zero. As classificações usaram o plano gratuito do Groq, com o Gemini como fallback. O custo real foi de **tempo**: o plano gratuito permite cerca de 100 requisições por dia por modelo, e classificar todos os comunicados com dois modelos e a amostra de estabilidade levou alguns dias de cota. O cache garante que cada comunicado seja classificado uma única vez.
+- **Computação:** a validação temporal retreina 6 modelos em cerca de 120 janelas e leva cerca de 3 minutos num laptop. A coleta completa leva cerca de 4 minutos, a maior parte para baixar os 238 comunicados um a um.
+- **Reprodução:** o cache do LLM é versionado, então reproduzir os resultados não exige chave de API nem gera custo de tokens.
+
+## Limitações e vieses
+
+- **Amostra pequena** (`{python} len(amostra)` reuniões, das quais `{python} n_late` no período com comunicados longos). Os intervalos de confiança são largos, e diferenças de 2 a 3 pontos de F1 não são distinguíveis de ruído.
+- **Mudanças de regime:** comunicados curtos até 2015, longos depois, e mudança da meta de inflação para meta contínua em 2025. Um modelo treinado em 2006–2011 aprende com um Copom diferente.
+- **Viés de conhecimento do LLM (*look-ahead*).** Os modelos foram treinados com textos da internet que podem incluir o que aconteceu após cada comunicado. O prompt pede que o modelo use só o texto, mas isso não elimina o viés. Se ele existir, favorece o LLM, e por isso os resultados com LLM devem ser lidos como um limite superior.
+- **Rótulo de mercado ruidoso.** A revisão do Focus mistura o efeito do comunicado com a surpresa da decisão e com dados divulgados na mesma semana. A maioria das reuniões (`{python} v["distribuicao_rotulo_mercado"].get("neutro", 0)`) fica sem revisão relevante, o que limita o kappa.
+- **Não-determinismo e dependência de fornecedor.** Mesmo com temperatura 0, as respostas podem variar (ver estabilidade), e os modelos podem ser descontinuados: o `llama-3.3-70b` saiu do Groq durante este projeto. O registro do modelo usado em cada classificação mitiga o problema, mas não o elimina.
+- **Dicionário escrito pelo autor.** Ele é pequeno e transparente, mas subjetivo. Não foi ajustado aos resultados.
+- **Escopo do texto.** As atas, muito mais longas e publicadas uma semana depois, ficaram de fora por causa do custo de tokens no plano gratuito.
+
+## Conclusão
+
+**Resposta à pergunta de pesquisa.** `{python} h.conclusion(r)` Em detalhe, no período 2017–2026, `{python} h.verdict(r, h.LATE)` `{python} h.interpretation(r)`
+
+O LLM teve valor como instrumento de medida. Ele transformou textos longos em um indicador de tom auditável, com justificativas. `{python} h.llm_vs_dictionary(r)`
+
+**Próximos passos:**
+
+- incluir as atas e prever a variação em p.p.;
+- usar a curva de juros futuros (DI) como rótulo de mercado de alta frequência;
+- avaliar o modelo nas próximas reuniões com o histórico ao vivo (@tbl-historico).
+
+## Reprodutibilidade e uso de IA
+
+O código, os dados brutos e o cache do LLM estão no repositório. O workflow do GitHub Actions instala versões fixadas, roda lint, testes e o pipeline completo e renderiza dois produtos: este relatório completo, versionado em `reports/relatorio_completo.html`, e um painel enxuto para tomada de decisão, publicado no GitHub Pages com a previsão da próxima reunião e o histórico de acertos. Uma execução semanal agendada atualiza os dados e as previsões. As instruções de reprodução estão no `README.md`.
+
+O desenvolvimento contou com o assistente Claude Code (Anthropic) para estruturar o código, os testes e o texto. Todo o conteúdo foi revisado pelo autor. O Groq (`{python} v["modelo_principal"]`, `{python} v["modelo_alternativo"]`) e o Gemini (fallback) fazem parte do método. Bibliotecas: pandas, NumPy, SciPy, scikit-learn, Matplotlib, BeautifulSoup, requests, groq e Quarto.

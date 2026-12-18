@@ -1,0 +1,112 @@
+---
+title: "Copom: o que esperar da próxima reunião"
+jupyter: python3
+---
+
+```{python}
+#| label: setup
+import sys
+from pathlib import Path
+
+import matplotlib.pyplot as plt
+
+sys.path.insert(0, str(Path("..").resolve() / "src"))
+
+from IPython.display import Markdown, display
+
+from copom import report_helpers as h
+from copom.figures import plot_proxima
+
+r = h.load()
+p = r["proxima"]
+probs = p["probabilidades"]
+prev = p["previsto"]
+prob = probs[prev]
+conf = h.confidence(prob)
+dias = h.days_until(p["data_alvo"])
+tr = h.track_record(r, 3)
+acc = h.recent_accuracy(r, 24)
+acertos = int(tr.acertou.sum())
+
+verbo = {"manter": "MANTER", "cortar": "CORTAR", "subir": "SUBIR"}[prev]
+selic = h.num(p["selic_atual"])
+manchete = (
+    f"{verbo} a Selic em {selic}%" if prev == "manter"
+    else f"{verbo} a Selic (hoje em {selic}%)"
+)
+quando = (
+    f"em {dias} dias" if dias and dias > 1 else ("amanhã" if dias == 1 else "hoje")
+) if dias is not None and dias >= 0 else "data a confirmar"
+
+sinais = {
+    "Modelo": prev,
+    "Mercado (Focus)": p["focus_previsto"],
+    "Última decisão": p["persistencia"],
+}
+consenso = len(set(sinais.values())) == 1
+if consenso:
+    leitura = (
+        f"**Os três sinais apontam para _{prev}_.** Cenário de baixa surpresa: "
+        "o mercado e o histórico recente concordam com o modelo."
+    )
+else:
+    diverge = ", ".join(f"{k}: _{v}_" for k, v in sinais.items())
+    leitura = (
+        f"**Os sinais divergem** ({diverge}). Risco de surpresa maior que o usual: "
+        "vale preparar planos para mais de um cenário."
+    )
+
+tom = (
+    f"O último comunicado (reunião {p['reuniao_base']}ª) foi lido pelo LLM como "
+    f"**{p['llm_tom']}**: _{p['llm_justificativa']}_"
+    if p["llm_tom"] else "O último comunicado ainda não foi classificado pelo LLM."
+)
+```
+
+::: {.callout-important appearance="simple"}
+## `{python} p["reuniao_alvo"]`ª reunião · `{python} h.data_br(p["data_alvo"])` (`{python} quando`)
+
+### Previsão: `{python} manchete`
+
+Probabilidade de `{python} h.pct(prob)` · confiança **`{python} conf`**
+:::
+
+`{python} Markdown(leitura)`
+
+```{python}
+#| label: fig-probabilidades
+#| fig-cap: "Probabilidade de cada decisão segundo o modelo."
+fig = plot_proxima(p, title=False)
+display(fig)
+plt.close(fig)
+```
+
+| Sinal | Aponta para |
+|---|---|
+| Modelo (variáveis macro + expectativas) | **`{python} prev`** (cortar `{python} h.pct(probs["cortar"])` · manter `{python} h.pct(probs["manter"])` · subir `{python} h.pct(probs["subir"])`) |
+| Mercado: mediana do Focus em `{python} h.data_br(p["focus_data"])` | **`{python} p["focus_previsto"]`** (Selic esperada de `{python} h.num(p["focus_mediana"])`%) |
+| Última decisão do Copom | **`{python} p["persistencia"]`** |
+
+`{python} Markdown(tom)`
+
+## Acertamos nas últimas reuniões?
+
+**`{python} acertos` de 3.** Nos últimos 24 meses (`{python} acc["n"]` reuniões), o modelo acertou `{python} h.pct(acc["modelo"])` e o consenso do mercado na véspera acertou `{python} h.pct(acc["focus"])`.
+
+```{python}
+#| label: acertos
+Markdown(h.track_record_md(tr))
+```
+
+_Backtest_: previsão que o modelo teria feito com os dados disponíveis antes da reunião. _Ao vivo_: previsão publicada por este painel antes da reunião.
+
+## Como usar esta previsão
+
+- **Confiança alta (≥ 70%) com os sinais alinhados:** cenário-base. A previsão serve para fixar premissas de orçamento, precificação e captação.
+- **Confiança moderada ou sinais divergentes:** monte ao menos dois cenários. Os erros do modelo se concentram nas viradas de ciclo, quando o Copom começa a cortar ou a subir, ou quando interrompe um ciclo.
+- **O que o modelo não vê:** dados de inflação e atividade, discursos de diretores e choques divulgados depois da última atualização. Nas últimas semanas antes da reunião, o Focus incorpora essas informações mais rápido.
+
+::: {.callout-note appearance="minimal"}
+Atualizado em `{python} h.data_br(p["gerado_em"])` pelo workflow semanal. Modelo: `{python} p["descricao_modelo"]`, escolhido por validação temporal desde 2012. Dados públicos do Banco Central (comunicados do Copom, SGS e Boletim Focus) e da BrasilAPI.
+Exercício acadêmico, **não é recomendação de investimento**. Metodologia, limitações e código: [repositório e relatório completo](https://github.com/Luizgs7/genai_report_automation).
+:::

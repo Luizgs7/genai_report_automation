@@ -1,0 +1,21 @@
+# Relatório completo: um único HTML autocontido, versionado no repositório
+project:
+  type: default
+
+lang: pt-BR
+
+format:
+  html:
+    theme: cosmo
+    toc: true
+    toc-depth: 2
+    toc-location: left
+    number-sections: true
+    embed-resources: true
+    code-fold: true
+    fig-align: center
+
+execute:
+  echo: false
+  warning: false
+  freeze: false
