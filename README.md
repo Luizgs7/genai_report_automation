@@ -13,8 +13,8 @@ Validação temporal em 119 reuniões (2012–2026), das quais 79 no período de
 - **Resposta à pergunta:** Não, nesta amostra: o tom dos comunicados, mesmo lido por um LLM, não superou de forma estatisticamente clara a regra de repetir a última decisão nem o modelo só com variáveis macro.
 - **2017–2026:** o melhor modelo com texto (logística: macro + dicionário) teve F1 macro de 0,85, acima da persistência (0,84) e abaixo do modelo só macro (0,87); nenhuma diferença é estatisticamente clara (os intervalos de 95% da diferença pareada incluem zero).
 - **LLM como previsor direto:** Usado diretamente como previsor (o "próximo passo" sugerido), o LLM tem F1 macro de 0,76 contra 0,84 da persistência em 2017-2026: não se distingue estatisticamente da persistência.
-- **Próxima reunião (284ª, 27/01/2027):** previsão **manter** (54%); o modelo acertou 2 das últimas 3 reuniões.
-- Cobertura do LLM: 118 comunicados classificados pelo papel principal e 100 pelo alternativo.
+- **Próxima reunião (284ª, 27/01/2027):** previsão **manter** (89%); o modelo acertou 2 das últimas 3 reuniões.
+- Cobertura do LLM: 123 comunicados classificados pelo papel principal e 100 pelo alternativo.
 <!-- RESULTADOS:FIM -->
 
 ![Selic, tamanho dos comunicados e tom do LLM](reports/figures/panorama.png)
