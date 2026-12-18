@@ -1,0 +1,16 @@
+# Python 3.11
+beautifulsoup4==4.15.0
+groq==1.7.0
+ipykernel==7.4.0
+jupyter==1.1.1
+matplotlib==3.11.2
+numpy==2.4.6
+pandas==3.1.2
+pytest==9.2.0
+python-dotenv==1.2.4
+quarto-cli==1.11.9
+requests==2.34.2
+ruff==0.17.8
+scikit-learn==1.9.1
+scipy==1.17.1
+tabulate==0.10.0

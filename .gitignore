@@ -1,0 +1,27 @@
+# Ambiente
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Credenciais
+.env
+
+# Saídas regeneradas pelo pipeline a cada execução (make offline / make all)
+data/processed/
+data/interim/comunicados.csv
+data/interim/text_features.csv
+data/predictions/proxima_reuniao.json
+
+# Saídas do Quarto (o relatório completo reports/relatorio_completo.html é versionado)
+**/*.quarto_ipynb
+site/_site/
+site/.quarto/
+reports/.quarto/
+reports/*_files/
+site/*_files/
+
+# Sistema
+.DS_Store
