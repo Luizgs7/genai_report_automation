@@ -108,5 +108,5 @@ _Backtest_: previsão que o modelo teria feito com os dados disponíveis antes d
 
 ::: {.callout-note appearance="minimal"}
 Atualizado em `{python} h.data_br(p["gerado_em"])` pelo workflow semanal. Modelo: `{python} p["descricao_modelo"]`, escolhido por validação temporal desde 2012. Dados públicos do Banco Central (comunicados do Copom, SGS e Boletim Focus) e da BrasilAPI.
-Exercício acadêmico, **não é recomendação de investimento**. Metodologia, limitações e código: [repositório e relatório completo](https://github.com/Luizgs7/genai_report_automation).
+Projeto pessoal de análise de dados, **não é recomendação de investimento**. Metodologia, limitações e código: [repositório e relatório completo](https://github.com/Luizgs7/genai_report_automation).
 :::

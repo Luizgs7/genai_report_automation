@@ -42,6 +42,7 @@ analysis: dataset
 report:
 	$(QUARTO) render reports/relatorio_completo.qmd
 	$(QUARTO) render site
+	$(PYTHON) -m copom.screenshot
 
 test:
 	$(PYTHON) -m pytest -q

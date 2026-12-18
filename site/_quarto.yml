@@ -12,6 +12,7 @@ format:
     toc: false
     embed-resources: false
     fig-align: center
+    css: styles.css
 
 execute:
   echo: false

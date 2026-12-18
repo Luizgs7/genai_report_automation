@@ -34,7 +34,7 @@ coleta = r["taxas"].data_coleta.max()
 ```
 
 ::: {.callout-note appearance="simple"}
-**Aviso.** Exercício acadêmico sobre dados públicos. Nenhuma parte deste relatório é recomendação de investimento.
+**Aviso.** Projeto pessoal de análise de dados públicos. Nenhuma parte deste relatório é recomendação de investimento.
 :::
 
 ## Resumo
@@ -51,7 +51,7 @@ Para a **próxima reunião** (`{python} p["reuniao_alvo"]`ª, `{python} h.data_b
 
 > O tom dos comunicados do Copom, medido por TF-IDF e por um LLM, melhora a previsão da *próxima* decisão da Selic (subir, manter ou cortar) em relação a (i) um baseline que repete a última decisão e (ii) um modelo só com variáveis macroeconômicas?
 
-A pergunta foi definida antes da análise. O projeto combina três frentes da disciplina:
+A pergunta foi definida antes da análise. O projeto combina três técnicas:
 
 - **análise de texto:** dicionário, TF-IDF com SVD e similaridade de cosseno;
 - **LLM para classificação e explicação:** tom, score e justificativa;

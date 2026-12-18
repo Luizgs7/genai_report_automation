@@ -1,0 +1,5 @@
+/* Figuras se ajustam à largura da coluna (o Jupyter grava width fixo no <img>) */
+img.figure-img {
+  max-width: 100%;
+  height: auto;
+}

@@ -39,4 +39,4 @@ MODEL_START = "2006-01-01"
 MIN_TRAIN = 48
 
 HTTP_TIMEOUT = 60
-USER_AGENT = "copom-tom-research/0.1 (projeto academico)"
+USER_AGENT = "copom-tom-research/0.1 (projeto pessoal de analise de dados)"
