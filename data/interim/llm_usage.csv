@@ -231,3 +231,5 @@ reuniao,modelo,rodada,gerado_em,prompt_tokens,completion_tokens,latencia_s
 160,gemini-3.8-flash,0,2026-12-18T00:47:48+00:00,348,491,55.09
 183,qwen/qwen3.8-27b,0,2026-12-18T01:03:58+00:00,428,81,0.67
 280,openai/gpt-oss-120b,1,2026-12-18T01:04:00+00:00,1513,132,0.82
+159,openai/gpt-oss-120b,0,2026-12-18T01:25:05+00:00,493,207,0.71
+182,qwen/qwen3.8-27b,0,2026-12-18T01:26:47+00:00,452,99,0.45

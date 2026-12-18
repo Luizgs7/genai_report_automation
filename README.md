@@ -11,11 +11,11 @@ Este projeto prevê a próxima decisão do Copom sobre a Selic e testa se o **to
 ## Resultados
 
 <!-- RESULTADOS:INICIO -->
-- **Próxima reunião (284ª, 27/01/2027):** **manter**, com 89% de probabilidade.
+- **Próxima reunião (284ª, 27/01/2027):** **manter**, com 84% de probabilidade.
 - **Benchmarks** (119 reuniões, 2012–2026): repetir a última decisão acerta 84%; o consenso do mercado (Focus) na véspera acerta 93%.
 - **O texto ajuda?** Não, nesta amostra: o tom dos comunicados, mesmo lido por um LLM, não superou de forma estatisticamente clara a regra de repetir a última decisão nem o modelo só com variáveis macro.
 
-_Atualizado automaticamente em 17/12/2026._
+_Atualizado automaticamente em 18/12/2026._
 <!-- RESULTADOS:FIM -->
 
 ## Como funciona
