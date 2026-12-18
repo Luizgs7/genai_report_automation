@@ -58,11 +58,3 @@ make all       # atualiza tudo: coleta, LLM, modelos e relatórios (copie .env.e
 ## Stack
 
 Python · pandas · scikit-learn · SciPy · Matplotlib · Groq e Gemini APIs · Quarto · GitHub Actions · GitHub Pages
-
-## Autor
-
-**Luiz Gabriel Souza**: [github.com/Luizgs7](https://github.com/Luizgs7)
-
-O código foi desenvolvido com o apoio do Claude Code (Anthropic) e revisado pelo autor. Os LLMs do Groq e do Gemini fazem parte do método.
-
-Este projeto não é recomendação de investimento. O código está sob licença [MIT](LICENSE), e os dados pertencem às respectivas fontes.
